@@ -1,0 +1,1348 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "languageVersion": "2.0",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "11450445654381296861"
+    }
+  },
+  "definitions": {
+    "openAiModelDeployment": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "metadata": {
+            "description": "Deployment name used by callers, e.g. gpt-4o."
+          }
+        },
+        "modelName": {
+          "type": "string",
+          "metadata": {
+            "description": "Model name, e.g. gpt-4o."
+          }
+        },
+        "modelVersion": {
+          "type": "string",
+          "metadata": {
+            "description": "Model version, e.g. 2024-11-20."
+          }
+        },
+        "skuName": {
+          "type": "string",
+          "allowedValues": [
+            "DataZoneStandard",
+            "GlobalProvisionedManaged",
+            "GlobalStandard",
+            "ProvisionedManaged",
+            "Standard"
+          ],
+          "nullable": true,
+          "metadata": {
+            "description": "Deployment SKU. Defaults to GlobalStandard."
+          }
+        },
+        "capacity": {
+          "type": "int",
+          "metadata": {
+            "description": "Capacity in thousands of tokens per minute (or PTUs for provisioned SKUs)."
+          }
+        },
+        "raiPolicyName": {
+          "type": "string",
+          "nullable": true,
+          "metadata": {
+            "description": "Content filter (RAI) policy. Defaults to Microsoft.DefaultV2."
+          }
+        }
+      },
+      "metadata": {
+        "description": "A model deployment on the Azure OpenAI account.",
+        "__bicep_imported_from!": {
+          "sourceTemplate": "modules/openai/variables.bicep"
+        }
+      }
+    }
+  },
+  "parameters": {
+    "environment": {
+      "type": "string",
+      "allowedValues": [
+        "dev",
+        "staging",
+        "production"
+      ],
+      "metadata": {
+        "description": "Deployment environment. GitHub Environments use the same values."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "westus",
+      "metadata": {
+        "description": "Azure region for the resource group and its resources."
+      }
+    },
+    "resourceGroupName": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource group name."
+      }
+    },
+    "CostCenter": {
+      "type": "string",
+      "metadata": {
+        "description": "Cost center tag."
+      }
+    },
+    "Portfolio": {
+      "type": "string",
+      "metadata": {
+        "description": "Portfolio tag."
+      }
+    },
+    "CreatedBy": {
+      "type": "string",
+      "metadata": {
+        "description": "CreatedBy tag."
+      }
+    },
+    "identityName": {
+      "type": "string",
+      "metadata": {
+        "description": "User-assigned managed identity name."
+      }
+    },
+    "keyVaultName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 24,
+      "metadata": {
+        "description": "Globally unique Key Vault name (3-24 alphanumerics and hyphens)."
+      }
+    },
+    "containerRegistryName": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 50,
+      "metadata": {
+        "description": "Globally unique Container Registry name (5-50 alphanumerics)."
+      }
+    },
+    "openAiAccountName": {
+      "type": "string",
+      "metadata": {
+        "description": "Azure OpenAI account name. Also used as the custom subdomain, so it must be globally unique."
+      }
+    },
+    "openAiDeployments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/openAiModelDeployment"
+      },
+      "defaultValue": [],
+      "metadata": {
+        "description": "Model deployments to create on the Azure OpenAI account."
+      }
+    }
+  },
+  "variables": {
+    "tags": {
+      "CostCenter": "[parameters('CostCenter')]",
+      "Portfolio": "[parameters('Portfolio')]",
+      "CreatedBy": "[parameters('CreatedBy')]",
+      "environment": "[parameters('environment')]"
+    },
+    "roles": {
+      "acrPull": "7f951dda-4ed3-4680-a7ca-43fe172d538d",
+      "keyVaultSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6"
+    }
+  },
+  "resources": {
+    "resourceGroup": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('resource_group-{0}-01', parameters('environment'))]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "resourceGroupName": "[parameters('resourceGroupName')]",
+              "location": "[parameters('location')]",
+              "tags": "[variables('tags')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "7313210331606511390"
+            }
+          },
+          "definitions": {
+            "resourceGroupConfig": {
+              "type": "object",
+              "properties": {
+                "resourceGroupName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Name of the Azure Resource Group."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region where the Resource Group will be created."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the Resource Group."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the resource_group module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/resourceGroupConfig",
+              "metadata": {
+                "description": "Resource group settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "rg": {
+              "type": "Microsoft.Resources/resourceGroups",
+              "apiVersion": "2024-03-01",
+              "name": "[parameters('config').resourceGroupName]",
+              "location": "[parameters('config').location]",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]"
+            }
+          },
+          "outputs": {
+            "resourceGroupName": {
+              "type": "string",
+              "value": "[parameters('config').resourceGroupName]"
+            },
+            "resourceGroupId": {
+              "type": "string",
+              "value": "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('config').resourceGroupName)]"
+            }
+          }
+        }
+      }
+    },
+    "identity": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('user_assigned_identity-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "identityName": "[parameters('identityName')]",
+              "location": "[parameters('location')]",
+              "tags": "[variables('tags')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "7300586409195438860"
+            }
+          },
+          "definitions": {
+            "userAssignedIdentityConfig": {
+              "type": "object",
+              "properties": {
+                "identityName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Name of the user-assigned managed identity."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region for the identity."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the identity."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the user_assigned_identity module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/userAssignedIdentityConfig",
+              "metadata": {
+                "description": "Managed identity settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "identity": {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2025-05-31-preview",
+              "name": "[parameters('config').identityName]",
+              "location": "[parameters('config').location]",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]",
+              "properties": {
+                "assignmentRestrictions": {
+                  "providers": []
+                },
+                "isolationScope": "None"
+              }
+            }
+          },
+          "outputs": {
+            "identityName": {
+              "type": "string",
+              "value": "[parameters('config').identityName]"
+            },
+            "identityId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('config').identityName)]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[reference('identity').principalId]"
+            },
+            "clientId": {
+              "type": "string",
+              "value": "[reference('identity').clientId]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "resourceGroup"
+      ]
+    },
+    "keyVault": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('key_vault-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "keyVaultName": "[parameters('keyVaultName')]",
+              "location": "[parameters('location')]",
+              "tags": "[variables('tags')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "14723030782599408452"
+            }
+          },
+          "definitions": {
+            "keyVaultConfig": {
+              "type": "object",
+              "properties": {
+                "keyVaultName": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 24,
+                  "metadata": {
+                    "description": "Globally unique Key Vault name (3-24 alphanumerics and hyphens)."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region for the Key Vault."
+                  }
+                },
+                "skuName": {
+                  "type": "string",
+                  "allowedValues": [
+                    "premium",
+                    "standard"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Key Vault SKU. Defaults to premium."
+                  }
+                },
+                "tenantId": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Entra ID tenant that authenticates requests. Defaults to the deploying subscription tenant."
+                  }
+                },
+                "softDeleteRetentionInDays": {
+                  "type": "int",
+                  "nullable": true,
+                  "minValue": 7,
+                  "maxValue": 90,
+                  "metadata": {
+                    "description": "Soft-delete retention in days (7-90). Can only be set when the vault is created. Defaults to 90."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the Key Vault."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the key_vault module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/keyVaultConfig",
+              "metadata": {
+                "description": "Key Vault settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "keyVault": {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[parameters('config').keyVaultName]",
+              "location": "[parameters('config').location]",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]",
+              "properties": {
+                "tenantId": "[coalesce(tryGet(parameters('config'), 'tenantId'), tenant().tenantId)]",
+                "sku": {
+                  "family": "A",
+                  "name": "[coalesce(tryGet(parameters('config'), 'skuName'), 'premium')]"
+                },
+                "accessPolicies": [],
+                "enableRbacAuthorization": true,
+                "enableSoftDelete": true,
+                "enablePurgeProtection": true,
+                "softDeleteRetentionInDays": "[coalesce(tryGet(parameters('config'), 'softDeleteRetentionInDays'), 90)]",
+                "enabledForDeployment": false,
+                "enabledForDiskEncryption": false,
+                "enabledForTemplateDeployment": false,
+                "publicNetworkAccess": "Disabled",
+                "networkAcls": {
+                  "bypass": "AzureServices",
+                  "defaultAction": "Deny",
+                  "ipRules": [],
+                  "virtualNetworkRules": []
+                }
+              }
+            }
+          },
+          "outputs": {
+            "keyVaultName": {
+              "type": "string",
+              "value": "[parameters('config').keyVaultName]"
+            },
+            "keyVaultId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.KeyVault/vaults', parameters('config').keyVaultName)]"
+            },
+            "keyVaultUri": {
+              "type": "string",
+              "value": "[reference('keyVault').vaultUri]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "resourceGroup"
+      ]
+    },
+    "containerRegistry": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('container_registry-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "registryName": "[parameters('containerRegistryName')]",
+              "location": "[parameters('location')]",
+              "tags": "[variables('tags')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "7874918653875882045"
+            }
+          },
+          "definitions": {
+            "containerRegistryConfig": {
+              "type": "object",
+              "properties": {
+                "registryName": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 50,
+                  "metadata": {
+                    "description": "Globally unique registry name (5-50 alphanumerics)."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region for the registry."
+                  }
+                },
+                "skuName": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Basic",
+                    "Premium",
+                    "Standard"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Registry SKU. Private endpoints and network rules require Premium. Defaults to Premium."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the registry."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the container_registry module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/containerRegistryConfig",
+              "metadata": {
+                "description": "Container registry settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "registry": {
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2026-03-01-preview",
+              "name": "[parameters('config').registryName]",
+              "location": "[parameters('config').location]",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]",
+              "sku": {
+                "name": "[coalesce(tryGet(parameters('config'), 'skuName'), 'Premium')]"
+              },
+              "properties": {
+                "adminUserEnabled": false,
+                "anonymousPullEnabled": false,
+                "autoGeneratedDomainNameLabelScope": "Unsecure",
+                "dataEndpointEnabled": false,
+                "encryption": {
+                  "status": "disabled"
+                },
+                "endpointProtocol": "IPv4",
+                "metadataSearch": "Disabled",
+                "networkRuleBypassAllowedForTasks": false,
+                "networkRuleBypassOptions": "AzureServices",
+                "networkRuleSet": {
+                  "defaultAction": "Allow",
+                  "ipRules": [],
+                  "virtualNetworkRules": []
+                },
+                "policies": {
+                  "azureADAuthenticationAsArmPolicy": {
+                    "status": "enabled"
+                  },
+                  "exportPolicy": {
+                    "status": "enabled"
+                  },
+                  "quarantinePolicy": {
+                    "status": "disabled"
+                  },
+                  "retentionPolicy": {
+                    "days": 7,
+                    "status": "disabled"
+                  },
+                  "softDeletePolicy": {
+                    "retentionDays": 7,
+                    "status": "disabled"
+                  },
+                  "trustPolicy": {
+                    "status": "disabled",
+                    "type": "Notary"
+                  }
+                },
+                "publicNetworkAccess": "Disabled",
+                "regionalEndpoints": "Disabled",
+                "roleAssignmentMode": "LegacyRegistryPermissions",
+                "writableCacheRepos": "Disabled",
+                "zoneRedundancy": "Disabled"
+              }
+            }
+          },
+          "outputs": {
+            "registryName": {
+              "type": "string",
+              "value": "[parameters('config').registryName]"
+            },
+            "registryId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('config').registryName)]"
+            },
+            "loginServer": {
+              "type": "string",
+              "value": "[reference('registry').loginServer]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "resourceGroup"
+      ]
+    },
+    "openai": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('openai-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "accountName": "[parameters('openAiAccountName')]",
+              "location": "[parameters('location')]",
+              "deployments": "[parameters('openAiDeployments')]",
+              "tags": "[variables('tags')]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "14371232248885145278"
+            }
+          },
+          "definitions": {
+            "_1.openAiModelDeployment": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Deployment name used by callers, e.g. gpt-4o."
+                  }
+                },
+                "modelName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Model name, e.g. gpt-4o."
+                  }
+                },
+                "modelVersion": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Model version, e.g. 2024-11-20."
+                  }
+                },
+                "skuName": {
+                  "type": "string",
+                  "allowedValues": [
+                    "DataZoneStandard",
+                    "GlobalProvisionedManaged",
+                    "GlobalStandard",
+                    "ProvisionedManaged",
+                    "Standard"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Deployment SKU. Defaults to GlobalStandard."
+                  }
+                },
+                "capacity": {
+                  "type": "int",
+                  "metadata": {
+                    "description": "Capacity in thousands of tokens per minute (or PTUs for provisioned SKUs)."
+                  }
+                },
+                "raiPolicyName": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Content filter (RAI) policy. Defaults to Microsoft.DefaultV2."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "A model deployment on the Azure OpenAI account.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            },
+            "openAiConfig": {
+              "type": "object",
+              "properties": {
+                "accountName": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "metadata": {
+                    "description": "Azure OpenAI account name. Also used as the custom subdomain."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region for the account."
+                  }
+                },
+                "deployments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/_1.openAiModelDeployment"
+                  },
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Model deployments to create on the account. Defaults to none."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the account."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the openai module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/openAiConfig",
+              "metadata": {
+                "description": "Azure OpenAI settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "openaiAccount": {
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2026-07-01",
+              "name": "[parameters('config').accountName]",
+              "location": "[parameters('config').location]",
+              "kind": "OpenAI",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]",
+              "sku": {
+                "name": "S0"
+              },
+              "properties": {
+                "allowProjectManagement": false,
+                "apiProperties": {},
+                "customSubDomainName": "[parameters('config').accountName]",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "ipRules": [],
+                  "virtualNetworkRules": []
+                },
+                "publicNetworkAccess": "Disabled",
+                "storedCompletionsDisabled": false
+              }
+            },
+            "defenderSettings": {
+              "type": "Microsoft.CognitiveServices/accounts/defenderForAISettings",
+              "apiVersion": "2026-07-01",
+              "name": "[format('{0}/{1}', parameters('config').accountName, 'Default')]",
+              "properties": {
+                "state": "Disabled"
+              },
+              "dependsOn": [
+                "modelDeployments",
+                "openaiAccount"
+              ]
+            },
+            "modelDeployments": {
+              "copy": {
+                "name": "modelDeployments",
+                "count": "[length(coalesce(tryGet(parameters('config'), 'deployments'), createArray()))]",
+                "mode": "serial",
+                "batchSize": 1
+              },
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2026-07-01",
+              "name": "[format('{0}/{1}', parameters('config').accountName, coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].name)]",
+              "sku": {
+                "name": "[coalesce(tryGet(coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()], 'skuName'), 'GlobalStandard')]",
+                "capacity": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].capacity]"
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].modelName]",
+                  "version": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].modelVersion]"
+                },
+                "raiPolicyName": "[coalesce(tryGet(coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()], 'raiPolicyName'), 'Microsoft.DefaultV2')]",
+                "versionUpgradeOption": "OnceNewDefaultVersionAvailable"
+              },
+              "dependsOn": [
+                "openaiAccount"
+              ]
+            }
+          },
+          "outputs": {
+            "accountName": {
+              "type": "string",
+              "value": "[parameters('config').accountName]"
+            },
+            "accountId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('config').accountName)]"
+            },
+            "endpoint": {
+              "type": "string",
+              "value": "[reference('openaiAccount').endpoint]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "resourceGroup"
+      ]
+    },
+    "acrPullAssignment": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('role_assignment-acrpull-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "principalId": "[reference('identity').outputs.principalId.value]",
+              "principalResourceId": "[reference('identity').outputs.identityId.value]",
+              "roleDefinitionId": "[variables('roles').acrPull]",
+              "targetResourceType": "containerRegistry",
+              "targetResourceName": "[reference('containerRegistry').outputs.registryName.value]",
+              "description": "[format('AcrPull for {0}', parameters('identityName'))]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "16965792205594476423"
+            }
+          },
+          "definitions": {
+            "_1.roleAssignmentTargetType": {
+              "type": "string",
+              "allowedValues": [
+                "containerRegistry",
+                "keyVault",
+                "openai"
+              ],
+              "metadata": {
+                "description": "Resource kinds the role_assignment module can scope an assignment to.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            },
+            "roleAssignmentConfig": {
+              "type": "object",
+              "properties": {
+                "principalId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Object ID of the identity receiving the role."
+                  }
+                },
+                "principalResourceId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Stable Azure resource ID of the identity receiving the role."
+                  }
+                },
+                "principalType": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Group",
+                    "ServicePrincipal",
+                    "User"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Type of the principal. Defaults to ServicePrincipal (managed identities are service principals)."
+                  }
+                },
+                "roleDefinitionId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Built-in or custom role definition GUID, e.g. 7f951dda-4ed3-4680-a7ca-43fe172d538d for AcrPull."
+                  }
+                },
+                "targetResourceType": {
+                  "$ref": "#/definitions/_1.roleAssignmentTargetType",
+                  "metadata": {
+                    "description": "Kind of resource the role is scoped to."
+                  }
+                },
+                "targetResourceName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Name of the target resource in the deployment resource group."
+                  }
+                },
+                "description": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Free-text description shown on the role assignment."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the role_assignment module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/roleAssignmentConfig",
+              "metadata": {
+                "description": "Role assignment settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "variables": {
+            "roleDefinitionResourceId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('config').roleDefinitionId)]",
+            "principalType": "[coalesce(tryGet(parameters('config'), 'principalType'), 'ServicePrincipal')]",
+            "targetResourceId": "[createObject('containerRegistry', resourceId('Microsoft.ContainerRegistry/registries', parameters('config').targetResourceName), 'keyVault', resourceId('Microsoft.KeyVault/vaults', parameters('config').targetResourceName), 'openai', resourceId('Microsoft.CognitiveServices/accounts', parameters('config').targetResourceName))[parameters('config').targetResourceType]]",
+            "assignmentName": "[guid(variables('targetResourceId'), parameters('config').principalResourceId, parameters('config').roleDefinitionId)]"
+          },
+          "resources": {
+            "registry": {
+              "condition": "[equals(parameters('config').targetResourceType, 'containerRegistry')]",
+              "existing": true,
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2025-11-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "keyVault": {
+              "condition": "[equals(parameters('config').targetResourceType, 'keyVault')]",
+              "existing": true,
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2024-11-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "openai": {
+              "condition": "[equals(parameters('config').targetResourceType, 'openai')]",
+              "existing": true,
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2025-06-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "registryAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'containerRegistry')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            },
+            "keyVaultAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'keyVault')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            },
+            "openaiAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'openai')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            }
+          },
+          "outputs": {
+            "roleAssignmentName": {
+              "type": "string",
+              "value": "[variables('assignmentName')]"
+            },
+            "targetResourceId": {
+              "type": "string",
+              "value": "[variables('targetResourceId')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "containerRegistry",
+        "identity"
+      ]
+    },
+    "keyVaultSecretsUserAssignment": {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('role_assignment-kvsecretsuser-{0}', parameters('environment'))]",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "principalId": "[reference('identity').outputs.principalId.value]",
+              "principalResourceId": "[reference('identity').outputs.identityId.value]",
+              "roleDefinitionId": "[variables('roles').keyVaultSecretsUser]",
+              "targetResourceType": "keyVault",
+              "targetResourceName": "[reference('keyVault').outputs.keyVaultName.value]",
+              "description": "[format('Key Vault Secrets User for {0}', parameters('identityName'))]"
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "16965792205594476423"
+            }
+          },
+          "definitions": {
+            "_1.roleAssignmentTargetType": {
+              "type": "string",
+              "allowedValues": [
+                "containerRegistry",
+                "keyVault",
+                "openai"
+              ],
+              "metadata": {
+                "description": "Resource kinds the role_assignment module can scope an assignment to.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            },
+            "roleAssignmentConfig": {
+              "type": "object",
+              "properties": {
+                "principalId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Object ID of the identity receiving the role."
+                  }
+                },
+                "principalResourceId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Stable Azure resource ID of the identity receiving the role."
+                  }
+                },
+                "principalType": {
+                  "type": "string",
+                  "allowedValues": [
+                    "Group",
+                    "ServicePrincipal",
+                    "User"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Type of the principal. Defaults to ServicePrincipal (managed identities are service principals)."
+                  }
+                },
+                "roleDefinitionId": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Built-in or custom role definition GUID, e.g. 7f951dda-4ed3-4680-a7ca-43fe172d538d for AcrPull."
+                  }
+                },
+                "targetResourceType": {
+                  "$ref": "#/definitions/_1.roleAssignmentTargetType",
+                  "metadata": {
+                    "description": "Kind of resource the role is scoped to."
+                  }
+                },
+                "targetResourceName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Name of the target resource in the deployment resource group."
+                  }
+                },
+                "description": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Free-text description shown on the role assignment."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the role_assignment module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/roleAssignmentConfig",
+              "metadata": {
+                "description": "Role assignment settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "variables": {
+            "roleDefinitionResourceId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('config').roleDefinitionId)]",
+            "principalType": "[coalesce(tryGet(parameters('config'), 'principalType'), 'ServicePrincipal')]",
+            "targetResourceId": "[createObject('containerRegistry', resourceId('Microsoft.ContainerRegistry/registries', parameters('config').targetResourceName), 'keyVault', resourceId('Microsoft.KeyVault/vaults', parameters('config').targetResourceName), 'openai', resourceId('Microsoft.CognitiveServices/accounts', parameters('config').targetResourceName))[parameters('config').targetResourceType]]",
+            "assignmentName": "[guid(variables('targetResourceId'), parameters('config').principalResourceId, parameters('config').roleDefinitionId)]"
+          },
+          "resources": {
+            "registry": {
+              "condition": "[equals(parameters('config').targetResourceType, 'containerRegistry')]",
+              "existing": true,
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2025-11-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "keyVault": {
+              "condition": "[equals(parameters('config').targetResourceType, 'keyVault')]",
+              "existing": true,
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2024-11-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "openai": {
+              "condition": "[equals(parameters('config').targetResourceType, 'openai')]",
+              "existing": true,
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2025-06-01",
+              "name": "[parameters('config').targetResourceName]"
+            },
+            "registryAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'containerRegistry')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            },
+            "keyVaultAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'keyVault')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            },
+            "openaiAssignment": {
+              "condition": "[equals(parameters('config').targetResourceType, 'openai')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('config').targetResourceName)]",
+              "name": "[variables('assignmentName')]",
+              "properties": {
+                "roleDefinitionId": "[variables('roleDefinitionResourceId')]",
+                "principalId": "[parameters('config').principalId]",
+                "principalType": "[variables('principalType')]",
+                "description": "[coalesce(tryGet(parameters('config'), 'description'), '')]"
+              }
+            }
+          },
+          "outputs": {
+            "roleAssignmentName": {
+              "type": "string",
+              "value": "[variables('assignmentName')]"
+            },
+            "targetResourceId": {
+              "type": "string",
+              "value": "[variables('targetResourceId')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "identity",
+        "keyVault"
+      ]
+    }
+  },
+  "outputs": {
+    "resourceGroupName": {
+      "type": "string",
+      "value": "[reference('resourceGroup').outputs.resourceGroupName.value]"
+    },
+    "identityClientId": {
+      "type": "string",
+      "value": "[reference('identity').outputs.clientId.value]"
+    },
+    "identityPrincipalId": {
+      "type": "string",
+      "value": "[reference('identity').outputs.principalId.value]"
+    },
+    "keyVaultUri": {
+      "type": "string",
+      "value": "[reference('keyVault').outputs.keyVaultUri.value]"
+    },
+    "containerRegistryLoginServer": {
+      "type": "string",
+      "value": "[reference('containerRegistry').outputs.loginServer.value]"
+    },
+    "openAiEndpoint": {
+      "type": "string",
+      "value": "[reference('openai').outputs.endpoint.value]"
+    },
+    "identityId": {
+      "type": "string",
+      "value": "[reference('identity').outputs.identityId.value]"
+    },
+    "keyVaultId": {
+      "type": "string",
+      "value": "[reference('keyVault').outputs.keyVaultId.value]"
+    },
+    "containerRegistryId": {
+      "type": "string",
+      "value": "[reference('containerRegistry').outputs.registryId.value]"
+    },
+    "openAiId": {
+      "type": "string",
+      "value": "[reference('openai').outputs.accountId.value]"
+    }
+  }
+}

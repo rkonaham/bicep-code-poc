@@ -1,0 +1,245 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "751501074185142482"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "openai-dev-retry-01",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "config": {
+            "value": {
+              "accountName": "aoai-app-boardadvisor-dev-01",
+              "location": "westus",
+              "tags": {
+                "CostCenter": "108480001",
+                "Portfolio": "Infrastructure Engineering",
+                "CreatedBy": "Perala, Shravya",
+                "environment": "dev"
+              },
+              "deployments": [
+                {
+                  "name": "gpt-4o",
+                  "modelName": "gpt-4o",
+                  "modelVersion": "2024-11-20",
+                  "skuName": "GlobalStandard",
+                  "capacity": 30
+                }
+              ]
+            }
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "languageVersion": "2.0",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.49.2.45890",
+              "templateHash": "14371232248885145278"
+            }
+          },
+          "definitions": {
+            "_1.openAiModelDeployment": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Deployment name used by callers, e.g. gpt-4o."
+                  }
+                },
+                "modelName": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Model name, e.g. gpt-4o."
+                  }
+                },
+                "modelVersion": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Model version, e.g. 2024-11-20."
+                  }
+                },
+                "skuName": {
+                  "type": "string",
+                  "allowedValues": [
+                    "DataZoneStandard",
+                    "GlobalProvisionedManaged",
+                    "GlobalStandard",
+                    "ProvisionedManaged",
+                    "Standard"
+                  ],
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Deployment SKU. Defaults to GlobalStandard."
+                  }
+                },
+                "capacity": {
+                  "type": "int",
+                  "metadata": {
+                    "description": "Capacity in thousands of tokens per minute (or PTUs for provisioned SKUs)."
+                  }
+                },
+                "raiPolicyName": {
+                  "type": "string",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Content filter (RAI) policy. Defaults to Microsoft.DefaultV2."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "A model deployment on the Azure OpenAI account.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            },
+            "openAiConfig": {
+              "type": "object",
+              "properties": {
+                "accountName": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "metadata": {
+                    "description": "Azure OpenAI account name. Also used as the custom subdomain."
+                  }
+                },
+                "location": {
+                  "type": "string",
+                  "metadata": {
+                    "description": "Azure region for the account."
+                  }
+                },
+                "deployments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/_1.openAiModelDeployment"
+                  },
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Model deployments to create on the account. Defaults to none."
+                  }
+                },
+                "tags": {
+                  "type": "object",
+                  "nullable": true,
+                  "metadata": {
+                    "description": "Tags applied to the account."
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Inputs for the openai module.",
+                "__bicep_imported_from!": {
+                  "sourceTemplate": "variables.bicep"
+                }
+              }
+            }
+          },
+          "parameters": {
+            "config": {
+              "$ref": "#/definitions/openAiConfig",
+              "metadata": {
+                "description": "Azure OpenAI settings. See variables.bicep for each field."
+              }
+            }
+          },
+          "resources": {
+            "openaiAccount": {
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2026-07-01",
+              "name": "[parameters('config').accountName]",
+              "location": "[parameters('config').location]",
+              "kind": "OpenAI",
+              "tags": "[coalesce(tryGet(parameters('config'), 'tags'), createObject())]",
+              "sku": {
+                "name": "S0"
+              },
+              "properties": {
+                "allowProjectManagement": false,
+                "apiProperties": {},
+                "customSubDomainName": "[parameters('config').accountName]",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "ipRules": [],
+                  "virtualNetworkRules": []
+                },
+                "publicNetworkAccess": "Disabled",
+                "storedCompletionsDisabled": false
+              }
+            },
+            "defenderSettings": {
+              "type": "Microsoft.CognitiveServices/accounts/defenderForAISettings",
+              "apiVersion": "2026-07-01",
+              "name": "[format('{0}/{1}', parameters('config').accountName, 'Default')]",
+              "properties": {
+                "state": "Disabled"
+              },
+              "dependsOn": [
+                "modelDeployments",
+                "openaiAccount"
+              ]
+            },
+            "modelDeployments": {
+              "copy": {
+                "name": "modelDeployments",
+                "count": "[length(coalesce(tryGet(parameters('config'), 'deployments'), createArray()))]",
+                "mode": "serial",
+                "batchSize": 1
+              },
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2026-07-01",
+              "name": "[format('{0}/{1}', parameters('config').accountName, coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].name)]",
+              "sku": {
+                "name": "[coalesce(tryGet(coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()], 'skuName'), 'GlobalStandard')]",
+                "capacity": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].capacity]"
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].modelName]",
+                  "version": "[coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()].modelVersion]"
+                },
+                "raiPolicyName": "[coalesce(tryGet(coalesce(tryGet(parameters('config'), 'deployments'), createArray())[copyIndex()], 'raiPolicyName'), 'Microsoft.DefaultV2')]",
+                "versionUpgradeOption": "OnceNewDefaultVersionAvailable"
+              },
+              "dependsOn": [
+                "openaiAccount"
+              ]
+            }
+          },
+          "outputs": {
+            "accountName": {
+              "type": "string",
+              "value": "[parameters('config').accountName]"
+            },
+            "accountId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('config').accountName)]"
+            },
+            "endpoint": {
+              "type": "string",
+              "value": "[reference('openaiAccount').endpoint]"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
