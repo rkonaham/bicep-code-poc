@@ -8,9 +8,9 @@ param Portfolio = 'Infrastructure Engineering'
 param CreatedBy = 'Perala, Shravya'
 
 param identityName = 'uami-boardadvisor-dev-01'
-param keyVaultName = 'kv-boardadvisordev01'
-param containerRegistryName = 'acrboardadvisordev01'
-param openAiAccountName = 'aoai-app-boardadvisor-dev-01'
+param keyVaultName = 'kv-boardadvisordev03'
+param containerRegistryName = 'acrboardadvisordev03'
+param openAiAccountName = 'aoai-app-boardadvisor-dev-02'
 
 param openAiDeployments = [
   {
@@ -18,6 +18,6 @@ param openAiDeployments = [
     modelName: 'gpt-4o'
     modelVersion: '2024-11-20'
     skuName: 'GlobalStandard'
-    capacity: 30
+    capacity: 1
   }
 ]
