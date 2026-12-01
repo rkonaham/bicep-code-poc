@@ -44,7 +44,7 @@ permissions:
 jobs:
   cicd:
     name: "deploy into ${{ inputs.environment }}"
-    runs-on: self-hosted-ghrunner-infra-eng-cloud
+    runs-on: ubuntu-latest    #self-hosted-ghrunner-infra-eng-cloud
 
     environment: ${{ inputs.environment }}
 
