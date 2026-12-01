@@ -3,7 +3,7 @@ name: 'Bicep CI/CD'
 # Manual runs only (Actions → Bicep CI/CD → Run workflow).
 # GitHub Environment approvals apply before the job starts.
 ##
-# Runner: DevOps-managed AKS GitHub runner (self-hosted-ghrunner-infra-eng-cloud).
+# Runner: GitHub-hosted ubuntu-latest.
 # scripts/install-ci-tools.sh installs whatever the runner is missing.
 #
 # Azure authentication: OIDC
@@ -44,7 +44,7 @@ permissions:
 jobs:
   cicd:
     name: "deploy into ${{ inputs.environment }}"
-    runs-on: self-hosted-ghrunner-infra-eng-cloud
+    runs-on: ubuntu-latest
 
     environment: ${{ inputs.environment }}
 
