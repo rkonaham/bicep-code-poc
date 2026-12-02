@@ -1,7 +1,9 @@
 name: 'Bicep CI/CD'
 
 # Manual runs only (Actions → Bicep CI/CD → Run workflow).
-# GitHub Environment approvals apply before the job starts.
+# Plan runs first. Deployment waits for a reviewer on the GitHub Environment
+# <environment>-approval (dev-approval, prod-approval). In that environment,
+# set Required reviewers. Rejecting or leaving it pending skips the deploy job.
 ##
 # Runner: GitHub-hosted ubuntu-latest.
 # scripts/install-ci-tools.sh installs whatever the runner is missing.
@@ -31,7 +33,7 @@ on:
         description: Target environment
         required: true
         type: choice
-        options: [dev, staging, production]
+        options: [dev, prod]
 
 env:
   CHECKOV_VERSION: "3.3.17"
@@ -42,8 +44,8 @@ permissions:
   contents: read
 
 jobs:
-  cicd:
-    name: "deploy into ${{ inputs.environment }}"
+  plan:
+    name: "plan ${{ inputs.environment }}"
     runs-on: ubuntu-latest
 
     environment: ${{ inputs.environment }}
@@ -214,6 +216,118 @@ jobs:
             --location "${LOCATION}" \
             --template-file main.bicep \
             --parameters "${PARAM_FILE}"
+
+      - name: Cleanup SSH credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/bicep-ssh"
+
+          git config --global --unset-all \
+            url."git@github.com:StanfordTDS/infra-cloud-bicep-modules.git".insteadOf \
+            || true
+
+  approve:
+    name: "approve ${{ inputs.environment }}"
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}-approval
+    steps:
+      - name: Deployment approved
+        run: echo "Approved. Deploying to ${{ inputs.environment }}."
+
+  deploy:
+    name: "deploy ${{ inputs.environment }}"
+    needs: approve
+    runs-on: ubuntu-latest
+
+    environment: ${{ inputs.environment }}
+
+    env:
+      TARGET_ENV: ${{ inputs.environment }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      PARAM_FILE: params/${{ inputs.environment }}.bicepparam
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check Azure secrets
+        shell: bash
+        run: |
+          missing=0
+
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is empty. Add it to GitHub Environment '${TARGET_ENV}'."
+              missing=1
+            fi
+          done
+
+          exit "${missing}"
+
+      - name: Install CI tools
+        run: bash scripts/install-ci-tools.sh
+
+      - name: Detect remote Bicep modules
+        id: remote_modules
+        shell: bash
+        run: |
+          if grep -qE "\.modules/[a-z0-9_]+-v[0-9]+\.[0-9]+\.[0-9]+/" main.bicep; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure SSH deploy key for Bicep modules
+        if: steps.remote_modules.outputs.required == 'true'
+        shell: bash
+        env:
+          MODULES_SSH_KEY: ${{ secrets.MODULES_SSH_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${MODULES_SSH_KEY}" ]; then
+            echo "::error::MODULES_SSH_KEY is missing. Add it to GitHub Environment '${TARGET_ENV}' or as a repository secret."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/bicep-ssh"
+          chmod 700 "$RUNNER_TEMP/bicep-ssh"
+
+          printf '%s\n' "$MODULES_SSH_KEY" \
+            > "$RUNNER_TEMP/bicep-ssh/deploy_key"
+
+          chmod 600 "$RUNNER_TEMP/bicep-ssh/deploy_key"
+
+          printf '%s\n' \
+            'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' \
+            > "$RUNNER_TEMP/bicep-ssh/known_hosts"
+
+          chmod 600 "$RUNNER_TEMP/bicep-ssh/known_hosts"
+
+          {
+            echo 'GIT_SSH_COMMAND=ssh -i '"$RUNNER_TEMP"'/bicep-ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='"$RUNNER_TEMP"'/bicep-ssh/known_hosts'
+          } >> "$GITHUB_ENV"
+
+          git config --global \
+            url."git@github.com:StanfordTDS/infra-cloud-bicep-modules.git".insteadOf \
+            "https://github.com/StanfordTDS/infra-cloud-bicep-modules.git"
+
+      - name: Fetch Bicep modules
+        if: steps.remote_modules.outputs.required == 'true'
+        run: bash scripts/fetch-modules.sh main.bicep
+
+      - name: Az CLI login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       # -----------------------------------------
       # Deploy (apply)
