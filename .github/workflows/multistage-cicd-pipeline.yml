@@ -220,12 +220,44 @@ jobs:
       # -----------------------------------------
 
       - name: Bicep deploy
+        id: deploy
         run: |
           az deployment sub create \
             --name "deploy-${TARGET_ENV}-${{ github.run_id }}" \
             --location "${LOCATION}" \
             --template-file main.bicep \
             --parameters "${PARAM_FILE}"
+
+      # az deployment sub create prints a truncated wrapper. The inner
+      # resource error is on the failed deployment operation.
+      - name: Show failed deployment operations
+        if: failure() && steps.deploy.outcome == 'failure'
+        shell: bash
+        run: |
+          set +e
+          dep="deploy-${TARGET_ENV}-${{ github.run_id }}"
+          echo "Subscription deployment: ${dep}"
+          az deployment operation sub list \
+            --name "${dep}" \
+            --query "[?properties.provisioningState=='Failed'].{target:properties.targetResource.id, error:properties.statusMessage}" \
+            -o json
+
+          rg=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["parameters"]["resourceGroupName"]["value"])' \
+            < <(az bicep build-params --file "${PARAM_FILE}" --stdout))
+          echo "Resource group: ${rg}"
+
+          az deployment operation sub list \
+            --name "${dep}" \
+            --query "[?properties.provisioningState=='Failed'].properties.targetResource.resourceName" \
+            -o tsv | while read -r name; do
+              [ -z "${name}" ] && continue
+              echo "---- ${name} ----"
+              az deployment operation group list \
+                --resource-group "${rg}" \
+                --name "${name}" \
+                --query "[?properties.provisioningState=='Failed'].{target:properties.targetResource.id, error:properties.statusMessage}" \
+                -o json
+            done
 
       # -----------------------------------------
       # Cleanup SSH credentials
