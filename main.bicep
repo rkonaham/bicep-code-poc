@@ -46,6 +46,9 @@ param keyVaultName string
 @maxLength(50)
 param containerRegistryName string
 
+@description('Region of an existing registry. Location cannot change after the registry is created.')
+param containerRegistryLocation string = location
+
 @description('Azure OpenAI account name. Also used as the custom subdomain, so it must be globally unique.')
 param openAiAccountName string
 
@@ -115,7 +118,7 @@ module containerRegistry 'modules/container_registry/main.bicep' = {
   params: {
     config: {
       registryName: containerRegistryName
-      location: location
+      location: containerRegistryLocation
       tags: tags
     }
   }
