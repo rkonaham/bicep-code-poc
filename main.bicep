@@ -41,6 +41,9 @@ param identityName string
 @maxLength(24)
 param keyVaultName string
 
+@description('Region of an existing Key Vault. Location cannot change after the vault is created.')
+param keyVaultLocation string = location
+
 @description('Globally unique Container Registry name (5-50 alphanumerics).')
 @minLength(5)
 @maxLength(50)
@@ -51,6 +54,9 @@ param containerRegistryLocation string = location
 
 @description('Azure OpenAI account name. Also used as the custom subdomain, so it must be globally unique.')
 param openAiAccountName string
+
+@description('Region of an existing Azure OpenAI account. Location cannot change after the account is created.')
+param openAiLocation string = location
 
 @description('Model deployments to create on the Azure OpenAI account.')
 param openAiDeployments openAiModelDeployment[] = []
@@ -103,7 +109,7 @@ module keyVault 'modules/key_vault/main.bicep' = {
   params: {
     config: {
       keyVaultName: keyVaultName
-      location: location
+      location: keyVaultLocation
       tags: tags
     }
   }
@@ -133,7 +139,7 @@ module openai 'modules/openai/main.bicep' = {
   params: {
     config: {
       accountName: openAiAccountName
-      location: location
+      location: openAiLocation
       deployments: openAiDeployments
       tags: tags
     }

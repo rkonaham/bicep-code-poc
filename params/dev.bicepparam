@@ -9,6 +9,8 @@ param CreatedBy = 'Perala, Shravya'
 
 param identityName = 'uami-boardadvisor-dev-01'
 param keyVaultName = 'kv-boardadvisordev03'
+param keyVaultLocation = 'westus'
 param containerRegistryName = 'acrboardadvisordev03'
 param containerRegistryLocation = 'westus2'
 param openAiAccountName = 'aoai-app-boardadvisor-dev-02'
+param openAiLocation = 'westus'
