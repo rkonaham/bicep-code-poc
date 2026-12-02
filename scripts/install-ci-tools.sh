@@ -19,9 +19,17 @@ export UV_TOOL_BIN_DIR="${bin_dir}"
 if ! command -v uv >/dev/null 2>&1; then
   curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz" \
     -o /tmp/uv.tar.gz
-  tar -xzf /tmp/uv.tar.gz -C /tmp
-  uv_src="$(find /tmp -type f -name uv | head -n 1)"
+  # Search only this directory. `find /tmp` exits 1 on the runner's private
+  # systemd and snap dirs, and pipefail turns that into a failed step.
+  uv_extract="$(mktemp -d)"
+  tar -xzf /tmp/uv.tar.gz -C "${uv_extract}"
+  uv_src="$(find "${uv_extract}" -type f -name uv -print -quit)"
+  if [ -z "${uv_src}" ]; then
+    echo "uv binary not found in the downloaded archive" >&2
+    exit 1
+  fi
   install -m 0755 "${uv_src}" "${bin_dir}/uv"
+  rm -rf "${uv_extract}" /tmp/uv.tar.gz
 fi
 uv --version
 
