@@ -1,7 +1,7 @@
 using '../main.bicep'
 
 param environment = 'dev'
-param location = 'westus'
+param location = 'westus2'
 param resourceGroupName = 'rg-boardadvisor-dev-01'
 param CostCenter = '108480001'
 param Portfolio = 'Infrastructure Engineering'
