@@ -242,8 +242,8 @@ jobs:
             --query "[?properties.provisioningState=='Failed'].{target:properties.targetResource.id, error:properties.statusMessage}" \
             -o json
 
-          rg=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["parameters"]["resourceGroupName"]["value"])' \
-            < <(az bicep build-params --file "${PARAM_FILE}" --stdout))
+          rg=$(python3 -c 'import json,sys; raw=json.load(sys.stdin); params=json.loads(raw["parametersJson"])["parameters"]; print(params["resourceGroupName"]["value"])' \
+            < <(az bicep build-params --file "${PARAM_FILE}" --stdout 2>/dev/null))
           echo "Resource group: ${rg}"
 
           az deployment operation sub list \
@@ -258,6 +258,7 @@ jobs:
                 --query "[?properties.provisioningState=='Failed'].{target:properties.targetResource.id, error:properties.statusMessage}" \
                 -o json
             done
+          exit 0
 
       # -----------------------------------------
       # Cleanup SSH credentials
