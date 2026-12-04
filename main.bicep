@@ -52,6 +52,21 @@ param containerRegistryName string
 @description('Region of an existing registry. Location cannot change after the registry is created.')
 param containerRegistryLocation string = location
 
+@description('Private endpoint name for the container registry. Empty skips the private endpoint.')
+param containerRegistryPrivateEndpointName string = ''
+
+@description('Region of the container registry private endpoint. Must match the virtual network.')
+param containerRegistryPrivateEndpointLocation string = location
+
+@description('Existing virtual network for the container registry private endpoint.')
+param containerRegistryVirtualNetworkName string = ''
+
+@description('Resource group of the container registry virtual network. Defaults to the deployment resource group.')
+param containerRegistryVirtualNetworkResourceGroupName string = resourceGroupName
+
+@description('Subnet on the virtual network for the container registry private endpoint.')
+param containerRegistryPrivateEndpointSubnetName string = 'default'
+
 @description('Azure OpenAI account name. Also used as the custom subdomain, so it must be globally unique.')
 param openAiAccountName string
 
@@ -118,15 +133,24 @@ module keyVault 'modules/key_vault/main.bicep' = {
   ]
 }
 
+var containerRegistryBaseConfig = {
+  registryName: containerRegistryName
+  location: containerRegistryLocation
+  tags: tags
+}
+
 module containerRegistry 'modules/container_registry/main.bicep' = {
   name: 'container_registry-${environment}'
   scope: az.resourceGroup(resourceGroupName)
   params: {
-    config: {
-      registryName: containerRegistryName
-      location: containerRegistryLocation
-      tags: tags
-    }
+    config: empty(containerRegistryPrivateEndpointName) ? containerRegistryBaseConfig : union(containerRegistryBaseConfig, {
+      privateEndpoint: {
+        name: containerRegistryPrivateEndpointName
+        location: containerRegistryPrivateEndpointLocation
+        subnetId: resourceId(containerRegistryVirtualNetworkResourceGroupName, 'Microsoft.Network/virtualNetworks/subnets', containerRegistryVirtualNetworkName, containerRegistryPrivateEndpointSubnetName)
+        networkInterfaceName: '${containerRegistryPrivateEndpointName}-nic'
+      }
+    })
   }
   dependsOn: [
     resourceGroup
@@ -184,6 +208,7 @@ output identityClientId string = identity.outputs.clientId
 output identityPrincipalId string = identity.outputs.principalId
 output keyVaultUri string = keyVault.outputs.keyVaultUri
 output containerRegistryLoginServer string = containerRegistry.outputs.loginServer
+output containerRegistryPrivateEndpointId string = containerRegistry.outputs.privateEndpointId
 output openAiEndpoint string = openai.outputs.endpoint
 output identityId string = identity.outputs.identityId
 output keyVaultId string = keyVault.outputs.keyVaultId

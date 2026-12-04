@@ -53,6 +53,46 @@ resource registry 'Microsoft.ContainerRegistry/registries@2026-11-01' = {
   }
 }
 
+// Azure creates the NIC (two dynamic IPv4 addresses for the registry group).
+// Do not declare Microsoft.Network/networkInterfaces; that NIC is owned by this endpoint.
+var privateEndpointName = config.?privateEndpoint.?name ?? ''
+var privateEndpointLocation = config.?privateEndpoint.?location ?? config.location
+var privateEndpointSubnetId = config.?privateEndpoint.?subnetId ?? ''
+var privateEndpointNicName = config.?privateEndpoint.?networkInterfaceName ?? '${privateEndpointName}-nic'
+var deployPrivateEndpoint = !empty(privateEndpointName)
+
+resource registryPrivateEndpoint 'Microsoft.Network/privateEndpoints@2025-09-01' = if (deployPrivateEndpoint) {
+  name: privateEndpointName
+  location: privateEndpointLocation
+  properties: {
+    customNetworkInterfaceName: privateEndpointNicName
+    subnet: {
+      id: privateEndpointSubnetId
+    }
+    ipConfigurations: []
+    manualPrivateLinkServiceConnections: []
+    ipVersionType: 'IPv4'
+    privateLinkServiceConnections: [
+      {
+        name: privateEndpointName
+        properties: {
+          privateLinkServiceId: registry.id
+          groupIds: [
+            'registry'
+          ]
+          privateLinkServiceConnectionState: {
+            status: 'Approved'
+            description: 'Auto-Approved'
+            actionsRequired: 'None'
+          }
+        }
+      }
+    ]
+  }
+}
+
 output registryName string = registry.name
 output registryId string = registry.id
 output loginServer string = registry.properties.loginServer
+output privateEndpointId string = registryPrivateEndpoint.?id ?? ''
+output privateEndpointNetworkInterfaceName string = deployPrivateEndpoint ? privateEndpointNicName : ''
